@@ -1,0 +1,3 @@
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.payment.google.autoconfigure.HttpClientAutoConfiguration,\
+com.payment.google.autoconfigure.GoogleAutoConfiguration
