@@ -1,6 +1,7 @@
 package com.payment.google;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.payment.google.json.GoogleJson;
 import com.payment.google.domain.*;
 import com.payment.google.exception.GoogleApiServiceException;
 import com.payment.google.properties.GoogleIdentityProperties;
@@ -11,7 +12,7 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+
 
 import org.springframework.http.*;
 import org.springframework.util.LinkedMultiValueMap;
@@ -180,9 +181,9 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
         claims.put("iat", nowTime);
 
         String jwt = Jwts.builder()
-                .setHeader(header)
-                .setClaims(claims)
-                .signWith(SignatureAlgorithm.RS256, privateKey)
+                .header().add(header).and()
+                .claims(claims)
+                .signWith(privateKey, Jwts.SIG.RS256)
                 .compact();
 
         MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
@@ -199,9 +200,13 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             if (HttpStatus.OK != responseEntity.getStatusCode()) {
                 throw new GoogleApiServiceException(500103, "网络请求谷歌accessToken失败");
             }
-            return JSONObject.parseObject(responseEntity.getBody()).getString("access_token");
+            JsonNode accessToken = GoogleJson.readTree(responseEntity.getBody()).get("access_token");
+            if (accessToken == null || !accessToken.isTextual() || accessToken.asText().isBlank()) {
+                throw new GoogleApiServiceException(500103, "谷歌 access token 响应缺少有效的 access_token");
+            }
+            return accessToken.asText();
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求谷歌accessToken失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求谷歌accessToken失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -229,9 +234,9 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             if (HttpStatus.OK != exchange.getStatusCode() || exchange.getBody() == null) {
                 throw new GoogleApiServiceException(404001, "网络请求谷歌订阅订单失败,或返回值为空");
             }
-            return JSONObject.parseObject(exchange.getBody()).toJavaObject(GoogleSubscription.class);
+            return GoogleJson.readValue(exchange.getBody(), GoogleSubscription.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求谷歌订阅订单失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求谷歌订阅订单失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -258,7 +263,7 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             HttpEntity<String> entity = new HttpEntity<>(headers);
             restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求谷歌订阅确认失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求谷歌订阅确认失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -288,9 +293,9 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             if (HttpStatus.OK != exchange.getStatusCode() || exchange.getBody() == null) {
                 throw new GoogleApiServiceException(404001, "网络请求谷歌一次性购买订单失败,或返回值为空");
             }
-            return JSONObject.parseObject(exchange.getBody()).toJavaObject(GooglePurchase.class);
+            return GoogleJson.readValue(exchange.getBody(), GooglePurchase.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求谷歌一次性购买订单失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求谷歌一次性购买订单失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -317,9 +322,9 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             if (HttpStatus.OK != exchange.getStatusCode() || exchange.getBody() == null) {
                 throw new GoogleApiServiceException(404001, "网络请求谷歌一次性购买订单V2失败,或返回值为空");
             }
-            return JSONObject.parseObject(exchange.getBody()).toJavaObject(GooglePurchaseV2.class);
+            return GoogleJson.readValue(exchange.getBody(), GooglePurchaseV2.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求谷歌一次性购买订单V2失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求谷歌一次性购买订单V2失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -346,7 +351,7 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             HttpEntity<String> entity = new HttpEntity<>(headers);
             restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求一次性购买确认失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求一次性购买确认失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -373,7 +378,7 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             HttpEntity<String> entity = new HttpEntity<>(headers);
             restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求一次性购买消费确认失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求一次性购买消费确认失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -406,9 +411,9 @@ public class GoogleStoreApiServiceImpl implements GoogleStoreApiService {
             if (HttpStatus.OK != exchange.getStatusCode() || exchange.getBody() == null) {
                 throw new GoogleApiServiceException(404001, "网络请求谷歌退款订单列表失败,或返回值为空");
             }
-            return JSONObject.parseObject(exchange.getBody()).toJavaObject(GoogleVoidObject.class);
+            return GoogleJson.readValue(exchange.getBody(), GoogleVoidObject.class);
         } catch (RestClientResponseException e) {
-            throw new GoogleApiServiceException(e.getRawStatusCode(), "网络请求谷歌退款订单列表失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
+            throw new GoogleApiServiceException(e.getStatusCode().value(), "网络请求谷歌退款订单列表失败,前面为失败状态码, 失败信息: " + e.getResponseBodyAsString());
         } catch (GoogleApiServiceException e) {
             throw e;
         } catch (Exception e) {

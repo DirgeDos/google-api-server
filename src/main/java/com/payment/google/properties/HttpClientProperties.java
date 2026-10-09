@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit;
 
 @Getter
 @Setter
-@ConfigurationProperties
+@ConfigurationProperties(prefix = "google.http")
 public class HttpClientProperties {
 
 	@DurationUnit(ChronoUnit.SECONDS)

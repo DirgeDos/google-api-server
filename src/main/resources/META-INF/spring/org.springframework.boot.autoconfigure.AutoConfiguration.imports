@@ -1,0 +1,2 @@
+com.payment.google.autoconfigure.HttpClientAutoConfiguration
+com.payment.google.autoconfigure.GoogleAutoConfiguration
